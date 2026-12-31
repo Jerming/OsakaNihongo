@@ -1,0 +1,24 @@
+plugins {
+    id 'com.android.application' version '9.5.3'
+}
+
+android {
+    namespace = 'dev.jerming.osaka'
+    compileSdk = 36
+    defaultConfig {
+        applicationId = 'dev.jerming.osaka'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = '1.0'
+    }
+    sourceSets.main.assets.srcDirs = ['../../web']
+    buildTypes {
+        release {
+            // Private, local sideload build. Never use this certificate for a public store.
+            signingConfig = signingConfigs.debug
+            debuggable = false
+            minifyEnabled = false
+        }
+    }
+}

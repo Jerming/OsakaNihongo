@@ -1,0 +1,12 @@
+/android/.gradle/
+/android/.kotlin/
+**/build/
+.idea/
+*.iml
+local.properties
+.DS_Store
+*.keystore
+*.jks
+/gradle.properties.local
+__pycache__/
+dist/
