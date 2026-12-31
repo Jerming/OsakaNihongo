@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.webkit.ValueCallback
@@ -14,6 +15,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.widget.FrameLayout
+import android.widget.TextView
 import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
 import java.io.IOException
@@ -25,6 +27,7 @@ private const val IMPORT = 2
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private var reading = false
     private val speech = JapaneseSpeech(this) { message("請先在系統安裝日文離線語音") }
     private var picker: ValueCallback<Array<Uri>>? = null
     private var pendingBackup: String? = null
@@ -57,8 +60,8 @@ class MainActivity : Activity() {
                 domStorageEnabled = true
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 blockNetworkLoads = true
+                cacheMode = WebSettings.LOAD_NO_CACHE
             }
-            webViewClient = OfflineClient(assets, ::openLink)
             webChromeClient = object : WebChromeClient() {
                 override fun onShowFileChooser(
                     view: WebView,
@@ -78,7 +81,51 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::back)
         }
-        if (state == null || web.restoreState(state) == null) web.loadUrl(START)
+        openBook(root, state)
+    }
+
+    private fun openBook(root: FrameLayout, state: Bundle?) {
+        val book = OfflineBook(noBackupFilesDir)
+        val status = layoutInflater.inflate(R.layout.download, root, false)
+        val label = status.findViewById<TextView>(R.id.status)
+        val busy = status.findViewById<View>(R.id.busy)
+        val retry = status.findViewById<View>(R.id.retry)
+
+        fun show(edition: OfflineBook.Edition) = runOnUiThread {
+            if (isFinishing || isDestroyed) return@runOnUiThread
+            root.removeView(status)
+            web.webViewClient = OfflineClient(edition.page, ::openLink)
+            reading = true
+            if (state == null || web.restoreState(state) == null) web.loadUrl(START)
+        }
+
+        fun download() {
+            label.setText(R.string.downloading)
+            busy.visibility = View.VISIBLE
+            retry.visibility = View.GONE
+            thread(name = "osaka-pages") {
+                val saved = book.cached()
+                if (saved != null) {
+                    show(saved)
+                } else runOnUiThread {
+                    if (!isDestroyed && !isFinishing && status.parent == null) root.addView(status)
+                }
+                try {
+                    val updated = book.refresh(saved)
+                    if (saved == null) show(updated)
+                } catch (_: IOException) {
+                    if (saved == null) runOnUiThread {
+                        if (isDestroyed || isFinishing) return@runOnUiThread
+                        label.setText(R.string.download_failed)
+                        busy.visibility = View.GONE
+                        retry.visibility = View.VISIBLE
+                    }
+                }
+            }
+        }
+
+        retry.setOnClickListener { download() }
+        download()
     }
 
     private fun openLink(uri: Uri) {
@@ -152,10 +199,11 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(state: Bundle) {
         super.onSaveInstanceState(state)
-        web.saveState(state)
+        if (reading) web.saveState(state)
     }
 
     private fun back() {
+        if (!reading) return finish()
         val closeDialog = "(() => {const d=document.querySelector('dialog[open]');d?.close();return !!d})()"
         web.evaluateJavascript(closeDialog) { closed ->
             if (isDestroyed || closed == "true") return@evaluateJavascript

@@ -2,17 +2,25 @@ plugins {
     id 'com.android.application' version '9.5.3'
 }
 
+def pages = new URI(providers.gradleProperty('pagesUrl').getOrElse('https://jerming.github.io/OsakaNihongo/'))
+if (pages.scheme != 'https' || !pages.host || pages.userInfo || pages.query != null ||
+        pages.fragment != null || !pages.path.endsWith('/')) {
+    throw new GradleException('pagesUrl must be an HTTPS directory URL ending in /')
+}
+
 android {
     namespace = 'dev.jerming.osaka'
     compileSdk = 36
+    buildFeatures { buildConfig = true }
     defaultConfig {
         applicationId = 'dev.jerming.osaka'
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = '1.3.2'
+        versionCode = 9
+        versionName = '1.4.0'
+        buildConfigField 'String', 'PAGES_URL', '"' + pages.toASCIIString() + '"'
     }
-    sourceSets.main.assets.srcDirs = ['../../web']
+    sourceSets.main.assets.srcDirs = []
     buildTypes {
         release {
             // Private, local sideload build. Never use this certificate for a public store.

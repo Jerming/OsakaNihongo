@@ -1,0 +1,5 @@
+<resources>
+    <string name="downloading">正在下載大阪日語手帖…</string>
+    <string name="download_failed">手帖下載失敗。\n首次下載需要網路，完成後即可離線閱讀。</string>
+    <string name="retry">重新下載</string>
+</resources>

@@ -5,6 +5,7 @@ from hashlib import sha256
 from html import escape
 from pathlib import Path
 import re
+import json
 
 from pack import ROOT, load, bundle
 
@@ -53,17 +54,25 @@ def uri(filename, mime):
     return f"data:{mime};base64," + b64encode((WEB / filename).read_bytes()).decode("ascii")
 
 
+# GitHub Pages and the portable single-file edition use identical bytes.
 page = (WEB / "index.html").read_text(encoding="utf-8")
 page = page.replace("mark.svg", uri("mark.svg", "image/svg+xml"))
 css = (WEB / "app.css").read_text(encoding="utf-8")
 page = page.replace('<link rel="stylesheet" href="app.css">', '<style>'+css+'</style>')
 scripts = []
 for name in ("data.js", "app.js"):
-    src = (WEB / name).read_text(encoding="utf-8")
+    src = data if name == "data.js" else (WEB / name).read_text(encoding="utf-8")
     assert "</script" not in src.lower()
     scripts.append(src)
     page = page.replace(f'<script defer src="{name}"></script>\n', "")
 allowed = " ".join("'sha256-"+b64encode(sha256(s.encode("utf-8")).digest()).decode("ascii")+"'" for s in scripts)
 page = page.replace("script-src 'self'", "script-src "+allowed)
 page = page.replace('</body>', '\n'.join('<script>'+s+'</script>' for s in scripts)+'\n</body>')
-(OUT / "大阪日語手帖.html").write_text(page, encoding="utf-8")
+payload = page.encode("utf-8")
+(OUT / "大阪日語手帖.html").write_bytes(payload)
+pages = OUT / "pages"
+pages.mkdir(exist_ok=True)
+(pages / ".nojekyll").touch()
+(pages / "index.html").write_bytes(payload)
+manifest = {"version": 1, "sha256": sha256(payload).hexdigest(), "size": len(payload)}
+(pages / "offline.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
