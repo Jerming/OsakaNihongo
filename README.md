@@ -4,16 +4,24 @@
 
 四份原始 HTML 保留原貌，修訂本保留日語例句與學習心得，補上繁中釋義、對照索引和勘誤說明。適合反覆翻閱。
 
+## 原稿與工作副本
+
+- [originals/](originals/) 封存當年四份 HTML，保留原檔名、內容及換行格式。下表的「原始筆記」連到這裡。
+- [working/](working/) 是可編輯的 HTML 副本。需要對照舊頁面或試改時使用這份。
+- [content/](content/) 保存修訂本。網頁和 Android 從這裡建置，編輯 HTML 副本不會自動改變手帖。
+
+在專案根目錄執行 `shasum -a 256 -c originals/SHA256SUMS` 可核對原稿。舊頁面引用的三份 PDF 和圖示未隨原始專案收錄。
+
 ## 直接閱讀
 
 在電腦上用瀏覽器打開 `web/index.html`，不必聯網。若只想帶走一個檔案，可以使用本機 `dist/大阪日語手帖.html`。兩者都有相同內容，請選一個固定位置使用，以免瀏覽器把閱讀紀錄分開保存。
 
 | 修訂本 | 篇數 | 原始筆記 | 原稿日期 |
 |---|---:|---|---|
-| [基礎文法](notes/basics.md) | 155 | [動詞、文型、連接詞和學習心得](lifeForeignLanguagesJPgrammar1.htm) | 2012-03-23 |
-| [中級文法](notes/middle.md) | 181 | [中級文型](lifeForeignLanguagesJPgrammar2.htm) | 2012-01-26 |
-| [上級文法](notes/advanced.md) | 156 | [上級文型與主題對照表](lifeForeignLanguagesJPgrammar3.htm) | 2012-06-13 |
-| [商務敬語](notes/business.md) | 34 | [敬語表與生活對話](lifeForeignLanguagesJPbusiness.htm) | 2012-08-07 |
+| [基礎文法](notes/basics.md) | 155 | [動詞、文型、連接詞和學習心得](originals/lifeForeignLanguagesJPgrammar1.htm) | 2012-03-23 |
+| [中級文法](notes/middle.md) | 181 | [中級文型](originals/lifeForeignLanguagesJPgrammar2.htm) | 2012-01-26 |
+| [上級文法](notes/advanced.md) | 156 | [上級文型與主題對照表](originals/lifeForeignLanguagesJPgrammar3.htm) | 2012-06-13 |
+| [商務敬語](notes/business.md) | 34 | [敬語表與生活對話](originals/lifeForeignLanguagesJPbusiness.htm) | 2012-08-07 |
 
 - **打開即讀**　初次開啟從中級「～とともに」開始。再開時自動回到上次閱讀的篇目和相對位置。按「上一篇」「下一篇」或電腦左右鍵翻頁。
 - **目錄**　電腦左上角可收起側欄，手機點「目錄」。點冊名換冊。「全部」「收藏」「最近」可切換清單。
