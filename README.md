@@ -56,6 +56,10 @@
 
 編輯 `content/` 內的 JSON。保留穩定的 id 以便延續書籤。日文例句的【】標出重點。網站及 Android 共用 `web/`，不用 CDN 或網路 API。
 
+Android 的 Kotlin 外殼直接封裝同一份 `web/`。畫面、搜尋、收藏、振假名和閱讀進度都在網頁端處理。[MainActivity.kt](android/app/src/main/kotlin/dev/jerming/osaka/MainActivity.kt) 負責 WebView、系統返回與檔案選擇。[WebViewBridge.kt](android/app/src/main/kotlin/dev/jerming/osaka/WebViewBridge.kt) 提供本機資源並接收網頁的朗讀和匯出請求。[JapaneseSpeech.kt](android/app/src/main/kotlin/dev/jerming/osaka/JapaneseSpeech.kt) 使用裝置上的日文離線語音。
+
+更新時需保留套件名稱 `dev.jerming.osaka`、簽章和 WebView 的來源 `https://appassets.androidplatform.net`，讓既有閱讀紀錄能沿用。
+
 ```sh
 python3 scripts/export.py
 python3 scripts/pack.py --check

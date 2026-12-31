@@ -1,0 +1,6 @@
+<resources>
+    <style name="Journal" parent="JournalBase">
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:navigationBarColor">@color/surface</item>
+    </style>
+</resources>

@@ -1,11 +1,13 @@
 <resources>
     <color name="surface">#FFFFFF</color>
-    <style name="Journal" parent="android:style/Theme.Material.Light.NoActionBar">
+    <style name="JournalBase" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/surface</item>
         <item name="android:colorAccent">#007AFF</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
         <item name="android:statusBarColor">@color/surface</item>
-        <item name="android:navigationBarColor">@color/surface</item>
+    </style>
+    <!-- API 26 always draws light navigation buttons. -->
+    <style name="Journal" parent="JournalBase">
+        <item name="android:navigationBarColor">#000000</item>
     </style>
 </resources>
