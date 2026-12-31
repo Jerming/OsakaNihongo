@@ -56,9 +56,6 @@ def uri(filename, mime):
 page = (WEB / "index.html").read_text(encoding="utf-8")
 page = page.replace("mark.svg", uri("mark.svg", "image/svg+xml"))
 css = (WEB / "app.css").read_text(encoding="utf-8")
-# Store the image only once in the self-contained file.
-css = css.replace('url(osaka.png)', 'var(--castle)')
-css = ':root{--castle:url(' + uri('osaka.png', 'image/png') + ')}\n' + css
 page = page.replace('<link rel="stylesheet" href="app.css">', '<style>'+css+'</style>')
 scripts = []
 for name in ("data.js", "app.js"):

@@ -8,7 +8,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;
-import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.*;
 import android.widget.FrameLayout;
@@ -16,7 +15,6 @@ import android.widget.Toast;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 
 public final class MainActivity extends Activity {
     private static final String START = "https://appassets.androidplatform.net/index.html";
@@ -39,9 +37,10 @@ public final class MainActivity extends Activity {
                 return WindowInsets.CONSUMED;
             });
         }
-        root.setBackgroundColor(0xFFFBFAF6);
+        int surface = getColor(R.color.surface);
+        root.setBackgroundColor(surface);
         web = new WebView(this);
-        web.setBackgroundColor(0xFFFBFAF6);
+        web.setBackgroundColor(surface);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         WebSettings settings = web.getSettings();
@@ -62,11 +61,10 @@ public final class MainActivity extends Activity {
                         case "/index.html": type="text/html"; break;
                         case "/data.js": case "/app.js": type="application/javascript"; break;
                         case "/app.css": type="text/css"; break;
-                        case "/osaka.png": type="image/png"; break;
                         case "/mark.svg": type="image/svg+xml"; break;
                     }
                     if (type != null) try {
-                        return new WebResourceResponse(type, type.equals("image/png")?null:"UTF-8",
+                        return new WebResourceResponse(type, "UTF-8",
                             getAssets().open(path.substring(1)));
                     } catch (IOException ignored) {}
                 }
@@ -100,7 +98,13 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
         }
-        web.loadUrl(START);
+        if (state == null || web.restoreState(state) == null) web.loadUrl(START);
+    }
+
+    // Preserve the reading route when Android recreates this activity for night mode.
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        web.saveState(state);
     }
 
     private void message(String s) {
