@@ -355,6 +355,10 @@ function compare(){
 }
 function about(){
  main.innerHTML=`<div class="narrow">${top('關於這本手帖')}
+ <div class="apk">
+ <a href="https://github.com/Jerming/OsakaNihongo/releases/latest/download/OsakaNihongo.apk" rel="noreferrer">${icon('bottom',20)}下載最新版 APK</a>
+ <div>Android 8.0 以上。同簽章的舊版可直接覆蓋安裝，保留書籤和註記。</div>
+ </div>
  <article class="paper lesson about"><p class="kicker">大阪・西長堀　2011.10 — 2012</p>
  <h2>留學時抄下的日語筆記</h2>
  <p>作者在 2011 年 10 月～2012 年大阪留學時整理的四份筆記，從「像九官鳥一樣跟著複誦」的聽力心得，到動詞變化、文型和當時記下的日常對話。四份原稿的頁首都留著「大阪西長堀」。</p>

@@ -1,6 +1,6 @@
 # 大阪日語手帖 · Osaka Nihongo
 
-**[打開手帖](https://jerming.github.io/OsakaNihongo/)**　·　[文型對照](https://jerming.github.io/OsakaNihongo/#compare)　·　[勘誤紀錄](https://jerming.github.io/OsakaNihongo/#changes)　·　[Android 離線閱讀](#android)
+**[打開手帖](https://jerming.github.io/OsakaNihongo/)**　·　**[下載 Android APK](https://github.com/Jerming/OsakaNihongo/releases/latest/download/OsakaNihongo.apk)**　·　[文型對照](https://jerming.github.io/OsakaNihongo/#compare)　·　[勘誤紀錄](https://jerming.github.io/OsakaNihongo/#changes)
 
 2011 年 10 月到 2012 年，我在大阪留學。四份筆記的頁首都寫著「大阪西長堀」。從「像九官鳥一樣跟著複誦」的聽力心得，到上課抄下的文型和日常對話，都收進了這本手帖。
 
@@ -22,6 +22,10 @@
 <a id="android"></a>
 
 ## Android 離線閱讀
+
+[下載最新版 APK](https://github.com/Jerming/OsakaNihongo/releases/latest/download/OsakaNihongo.apk)　·　[版本紀錄與 SHA-256](https://github.com/Jerming/OsakaNihongo/releases/latest)
+
+更新時，從「⋯ → 關於這本手帖」點「下載最新版 APK」，下載完成後開啟檔案，選「更新」。同簽章的舊版可以直接覆蓋安裝，保留書籤和註記。若簽章不同，請先匯出進度再移除舊版。
 
 第一次開啟需要網路。下載完成後，開飛航模式也能讀完整本手帖。書籤、註記和閱讀位置存在裝置上，網站和 App 各自保存。換裝置或清除資料前可從「設定與備份」匯出，再到新裝置匯入。朗讀需要裝置已安裝日文離線語音。
 

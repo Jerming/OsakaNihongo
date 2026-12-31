@@ -151,6 +151,9 @@ ins{color:var(--blue);text-decoration:none}
 .compare .related{color:var(--muted)}
 .filter{margin-bottom:22px}
 .about h2,.about h3,.prefs h3{margin-top:24px}
+.apk{color:var(--muted);font-size:calc(14px * var(--scale));line-height:1.6;padding-bottom:19px;border-bottom:1px solid var(--line)}
+.apk a{display:inline-flex;align-items:center;gap:7px;min-height:44px;font-weight:600;font-size:calc(17px * var(--scale))}
+.apk a:hover{text-decoration:underline}
 .prefs .tabs{max-width:340px}
 .prefs .typeTest{margin:21px 0 30px;font-size:calc(20px * var(--scale))}
 .actions{gap:24px}
