@@ -24,13 +24,13 @@
 | [商務敬語](notes/business.md) | 34 | [敬語表與生活對話](originals/lifeForeignLanguagesJPbusiness.htm) | 2012-08-07 |
 
 - **打開即讀**　初次開啟從中級「～とともに」開始。再開時自動回到上次閱讀的篇目和相對位置。按「上一篇」「下一篇」或電腦左右鍵翻頁。
-- **目錄**　電腦左上角可收起側欄，手機點「目錄」。點冊名換冊。「全部」「收藏」「最近」可切換清單。
+- **目錄**　電腦左上角可收起側欄，手機點「目錄」。點冊名換冊。「全部」顯示筆記清單，「bookmark」只顯示已加書籤的筆記。冊名旁的括號依目前清單顯示各冊篇數。
 - **振假名**　閱讀時點右上角的「漢」即可開關，預設開啟。支援假名搜尋，朗讀使用日文原句。讀音由 SudachiPy 0.7.0、SudachiDict-core 20261015 及 AI 輔助整理。部分人名保留原文，多音字可能有其他讀法。
 - **編號**　目錄和內文顯示篇號。輸入「23」「中級 023⁺」或「139-02」可依編號找筆記。下方頁碼表示目前清單內的閱讀位置。中級、上級例句以㋐、㋑、㋒按修訂後的順序編排。
 - **重讀**　右上角「⋯」選「連續重讀」，每頁六篇。選單也可調整字級、隨手翻閱、寫註記、查閱文型對照和勘誤。
 - **搜尋**　支援日文、繁中、例句、勘誤、註記及原文編號，例如 `中級 002` 和 `m023plus`。電腦可按 ⌘K 或 Ctrl+K。
 - **朗讀**　使用裝置的離線日語語音。需先安裝對應語音，瀏覽器也必須支援本機語音。
-- **搬移紀錄**　在「⋯ → 設定與備份」匯出 JSON，再於另一台裝置匯入。確認後會取代該裝置的紀錄。收藏、註記和閱讀位置只存本機，清除瀏覽器或 App 資料前請先備份。
+- **搬移紀錄**　在「⋯ → 設定與備份」匯出 JSON，再於另一台裝置匯入。確認後會取代該裝置的紀錄。書籤、註記和閱讀位置只存本機，清除瀏覽器或 App 資料前請先備份。
 
 讀音另存於 `content/furigana.json`，例如 `{今日|きょう}は`。依篇號和原文整行配對，修正文句時請同步更新。打包時會比對去掉振假名後的原文，無須安裝斷詞器或辭典。
 
@@ -56,7 +56,7 @@
 
 編輯 `content/` 內的 JSON。保留穩定的 id 以便延續書籤。日文例句的【】標出重點。網站及 Android 共用 `web/`，不用 CDN 或網路 API。
 
-Android 的 Kotlin 外殼直接封裝同一份 `web/`。畫面、搜尋、收藏、振假名和閱讀進度都在網頁端處理。[MainActivity.kt](android/app/src/main/kotlin/dev/jerming/osaka/MainActivity.kt) 負責 WebView、系統返回與檔案選擇。[WebViewBridge.kt](android/app/src/main/kotlin/dev/jerming/osaka/WebViewBridge.kt) 提供本機資源並接收網頁的朗讀和匯出請求。[JapaneseSpeech.kt](android/app/src/main/kotlin/dev/jerming/osaka/JapaneseSpeech.kt) 使用裝置上的日文離線語音。
+Android 的 Kotlin 外殼直接封裝同一份 `web/`。畫面、搜尋、書籤、振假名和閱讀進度都在網頁端處理。[MainActivity.kt](android/app/src/main/kotlin/dev/jerming/osaka/MainActivity.kt) 負責 WebView、系統返回與檔案選擇。[WebViewBridge.kt](android/app/src/main/kotlin/dev/jerming/osaka/WebViewBridge.kt) 提供本機資源並接收網頁的朗讀和匯出請求。[JapaneseSpeech.kt](android/app/src/main/kotlin/dev/jerming/osaka/JapaneseSpeech.kt) 使用裝置上的日文離線語音。
 
 更新時需保留套件名稱 `dev.jerming.osaka`、簽章和 WebView 的來源 `https://appassets.androidplatform.net`，讓既有閱讀紀錄能沿用。
 

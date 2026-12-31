@@ -84,7 +84,7 @@ function validate(s){
 try{const raw=localStorage.getItem(key);if(raw)state=validate(JSON.parse(raw))}catch(_){note('未能讀取原進度，請從備份匯入。')}
 function star(n) {
   let on=state.save.includes(n.id);
-  return `<button data-star="${n.id}" aria-pressed="${on}" aria-label="${on?'取消收藏':'收藏'}" title="${on?'取消收藏':'收藏'}" class="icon star ${on?'on':''}">${icon('bookmark',22,on)}</button>`;
+  return `<button data-star="${n.id}" aria-pressed="${on}" aria-label="${on?'移除書籤':'加入書籤'}" title="${on?'移除書籤':'加入書籤'}" class="icon star ${on?'on':''}">${icon('bookmark',22,on)}</button>`;
 }
 function audio(s){return `<button class="speak icon" aria-label="朗讀日文" title="朗讀日文" data-say="${h(plain(s))}">${icon('sound',19)}</button>`}
 function say(s){
@@ -103,7 +103,7 @@ const compact=matchMedia('(max-width: 760px)');
 let active=index.get(state.place?.id)||index.get('m002');
 let scope='all',book=which(active),subject='',unread=false,visible=[],activePage='',returnTo='';
 let listOrigin='',readerBack=0,prevRoute='';
-const labelFor=mode=>({all:'全部',saved:'收藏',recent:'最近'}[mode]);
+const tabsByMode={all:'全部',saved:'bookmark'};
 const numLabel=n=>volume(n)[0]+' '+num(n);
 function to(path){
   if(location.hash==='#'+path)render();
@@ -122,17 +122,29 @@ function loadScope(filter='',group='all'){
   book=Object.keys(volumes).includes(filter)?filter:'';
   scope=group;subject='';unread=false;query.value='';
 }
+function bookLabels(notes){
+  const counts={};
+  for(const n of notes)counts[which(n)]=(counts[which(n)]||0)+1;
+  return Object.entries(volumes).map(([id,[title]])=>[id,`${title} (${counts[id]||0})`]);
+}
+const allBooks=bookLabels(items);
+function optionsHTML(options){
+  return options.map(([id,label])=>`<option value="${id}">${label}</option>`).join('');
+}
 function setSide(ensure=false){
-  $('nav').innerHTML=['all','saved','recent'].map(mode=>`<button data-mode="${mode}" aria-pressed="${scope===mode}">${labelFor(mode)}</button>`).join('');
+  $('nav').innerHTML=Object.entries(tabsByMode).map(([mode,label])=>`<button data-mode="${mode}" aria-pressed="${scope===mode}">${label}</button>`).join('');
   const q=normalized(query.value.trim());
-  const selected=book?volumes[book][0]:'所有筆記';
-  $('.selector span').textContent=q?'搜尋結果':selected;
-  $('#book').value=book;
+  let pool=scope==='saved'?state.save.map(id=>index.get(id)):items;
+  const books=scope==='saved'?bookLabels(pool):allBooks;
+  const select=$('#book');
+  select.innerHTML=optionsHTML([['',`所有筆記 (${pool.length})`],...books]);
+  select.value=book;
+  $('.selector span').textContent=q?'搜尋結果':select.selectedOptions[0].textContent;
   $('.filters').classList.toggle('searching',!!q);
   $('#filters').classList.toggle('changed',!!subject||unread);
-  let pool=scope==='all'?items:state[scope==='saved'?'save':'read'].map(id=>index.get(id));
   if(q){
-    pool=byNumber(q)??items.filter(n=>hay.get(n.id).includes(q)||normalized(state.memos[n.id]||'').includes(q))
+    const numbered=byNumber(q);
+    pool=numbered?numbered.filter(n=>pool.includes(n)):pool.filter(n=>hay.get(n.id).includes(q)||normalized(state.memos[n.id]||'').includes(q))
       .sort((a,b)=>Number(normalized(b.title).includes(q))-Number(normalized(a.title).includes(q)));
   }else{
     pool=pool.filter(n=>(!book||which(n)===book)&&(!subject||n.topic===subject)&&(!unread||!state.read.includes(n.id)));
@@ -142,7 +154,7 @@ function setSide(ensure=false){
   list.innerHTML=pool.map(n=>`<a class="entry" href="#note/${n.id}" ${(activePage==='note'||activePage==='list')&&n===active?'aria-current="page"':''}>
     <span><span class="number">${q||!book?volume(n)[1]+' ':''}${num(n)}</span><b lang="ja">${h(n.title)}</b>${state.save.includes(n.id)?icon('bookmark',14,true):''}</span>
     <small>${h(n.zh)}</small></a>`).join('')||
-    `<div class="empty">${q?'找不到相符的筆記':scope==='saved'&&!state.save.length?'還沒有收藏。點一下筆記右上角的書籤，就能放進這裡。':'沒有符合的筆記'}<button data-mode="all">顯示全部筆記</button></div>`;
+    `<div class="empty">${q?'找不到相符的筆記':scope==='saved'&&!state.save.length?'還沒有書籤。點一下筆記右上角的書籤圖示即可加入。':'沒有符合的筆記'}<button data-mode="all">顯示全部筆記</button></div>`;
   list.scrollTop=y;
   if(ensure)scrollToSelected();
   if(activePage==='note')paging();
@@ -169,7 +181,6 @@ function closeList(){
   if(activePage==='list'&&listOrigin&&history.length>1)history.back();
   else to('note/'+active.id);
 }
-$('#book').innerHTML='<option value="">所有筆記</option>'+Object.entries(volumes).map(([id,[name]])=>`<option value="${id}">${name}</option>`).join('');
 $('#book').onchange=e=>{loadScope(e.target.value,scope);list.scrollTop=0;setSide()};
 query.oninput=()=>{list.scrollTop=0;setSide()};
 query.onkeydown=e=>{
@@ -198,7 +209,7 @@ $('#filters').onclick=e=>{
 };
 function options(anchor){
   const entry=(path,label,key)=>`<a href="#${path}">${icon(key,20)}${label}</a>`;
-  const group=scope==='saved'?'saved'+book:scope==='recent'?'recent':book||'all';
+  const group=scope==='saved'?'saved'+book:book||'all';
   const order=visible.findIndex(n=>n===active);
   const offset=Math.max(0,Math.floor(order/pageSize)*pageSize);
   showMenu(`<div class="menuGroup textsize"><span>字級</span>${[1,1.15,1.3].map((size,i)=>`<button data-zoom="${size}" aria-label="${['標準','大','特大'][i]}" style="font-size:${15+3*i}px" aria-pressed="${state.size===size}">字</button>`).join('')}</div>
@@ -321,25 +332,33 @@ function about(){
  <li>中級、上級　<span lang="ja">ハイスコア文法1級 日本語能力試験で差をつける出題基準外の表現</span></li>
  <li>基礎　<span lang="ja">中国語表現の仕組み</span>（蕭橘，2010 年初版）</li></ul>
  <h3>振假名</h3><p>點右上角「漢」可切換讀音。讀音由 Sudachi 與 AI 輔助整理，離線可用。多音字可能有其他讀法，部分人名未標音。</p>
- <h3>進度和隱私</h3><p>收藏、註記和閱讀紀錄只留在本機。網頁與 Android 各自保存，換裝置或清除資料前，請先在<a href="#settings">手帖設定</a>匯出。朗讀需要裝置有可離線使用的日語語音。</p></article></div>`;
+ <h3>進度和隱私</h3><p>書籤、註記和閱讀紀錄只留在本機。網頁與 Android 各自保存，換裝置或清除資料前，請先在<a href="#settings">手帖設定</a>匯出。朗讀需要裝置有可離線使用的日語語音。</p></article></div>`;
 }
-// A continuous reader. Keep its order stable even as individual notes are reopened.
-let readOrder=[], readerScope='', pageSize=6, observer=null, resume=false;
-function reread(scope='',offset='0'){
- scope=scope==='recent'||/^saved[bmak]?$/.test(scope)||Object.keys(volumes).includes(scope)||scope==='all'?scope:(state.read.length?'recent':'all');
- if(readerScope!==scope||!readOrder.length){
-    readerScope=scope;
-    if(scope==='recent')readOrder=[...state.read];
-    else if(scope.startsWith('saved'))readOrder=state.save.filter(id=>!scope[5]||scope[5]===id[0]);
-    else readOrder=items.filter(n=>scope==='all'||which(n)===scope).map(n=>n.id);
+const pageSize=6;
+let observer=null;
+function markRead(id){
+  if(!state.read.includes(id))state.read.push(id);
+}
+function setRereadOptions(value){
+ const options=[['all',`全部筆記 (${items.length})`],['saved',`bookmark (${state.save.length})`],...allBooks];
+ if(value.startsWith('saved')&&value[5]){
+   const count=state.save.filter(id=>id[0]===value[5]).length;
+   options.push([value,`本冊 bookmark (${count})`]);
  }
- const list=readOrder.map(id=>index.get(id));
+ const select=$('#scope');
+ select.innerHTML=optionsHTML(options);
+ select.value=value;
+}
+function reread(scope='',offset='0'){
+ const bookmarks=/^saved[bmak]?$/.test(scope);
+ if(!bookmarks&&!Object.keys(volumes).includes(scope))scope='all';
+ const list=bookmarks
+   ?state.save.filter(id=>!scope[5]||scope[5]===id[0]).map(id=>index.get(id))
+   :items.filter(n=>scope==='all'||which(n)===scope);
  const start=Math.min(Math.max(0,parseInt(offset,10)||0),Math.max(0,Math.floor((list.length-1)/pageSize)*pageSize));
  const end=Math.min(start+pageSize,list.length);
  const current=list.slice(start,end);
- const options=[['recent','最近讀過'],['saved','我的收藏'],['all','全部筆記'],...Object.entries(volumes).map(([k,v])=>[k,v[0]])];
- if(scope.startsWith('saved')&&scope[5])options.push([scope,'本冊收藏']);
- const select=`<select id="scope" aria-label="重讀範圍">${options.map(([v,str])=>`<option value="${v}" ${scope===v?'selected':''}>${str}</option>`).join('')}</select>`;
+ const select='<select id="scope" aria-label="重讀範圍"></select>';
  const page=off=>`#reread/${scope}/${off}`;
  const pager=`<div class="paging">
    ${start>0?`<a href="${page(start-pageSize)}">${icon('back',16)} 上一頁</a>`:'<span></span>'}
@@ -347,18 +366,19 @@ function reread(scope='',offset='0'){
    ${end<list.length?`<a href="${page(end)}">下一頁 ${icon('arrow',16)}</a>`:`<a href="${page(0)}">從頭讀 ${icon('flip',16)}</a>`}
  </div>`;
  main.innerHTML=`<div class="narrow">${top('重讀',select)}
- ${!list.length?empty('這裡還沒有筆記',scope==='recent'?'讀過的筆記會出現在這裡。':'按下書籤就可以重讀收藏。'):pager+current.map(n=>`<article data-reading="${n.id}" class="paper lesson reader">
+ ${!list.length?empty('這裡還沒有書籤','在筆記右上角加入書籤，就能在這裡重讀。'):pager+current.map(n=>`<article data-reading="${n.id}" class="paper lesson reader">
    <div class="between"><span class="label">${badge(n)} <span>${h(n.topic||'')}</span></span>${star(n)}</div>
    <h1 lang="ja"><a href="#note/${n.id}">${heading(n)}</a></h1><p class="gloss">${h(n.zh)}</p>
    <div class="body">${body(n)}</div>
    ${state.memos[n.id]?`<p class="personal">${h(state.memos[n.id])}</p>`:''}
    <a class="link" href="#note/${n.id}">開啟單篇與註記 ${icon('arrow',15)}</a></article>`).join('')+pager}</div>`;
+ setRereadOptions(scope);
  $('#scope').onchange=e=>to('reread/'+e.target.value+'/0');
  if('IntersectionObserver'in window){
    observer=new IntersectionObserver(entries=>{
     for(const entry of entries)if(entry.isIntersecting&&entry.target.isConnected){
       const id=entry.target.dataset.reading;
-      state.read=[id,...state.read.filter(t=>t!==id)];rememberReader();save();
+      markRead(id);rememberReader();save();
     }
    },{rootMargin:'0px 0px -45% 0px'});
    document.querySelectorAll('[data-reading]').forEach(el=>observer.observe(el));
@@ -368,7 +388,7 @@ function settings(){
  main.innerHTML=`<div class="narrow">${top('手帖設定')}
  <section class="paper prefs"><h3>內文字級</h3><div class="tabs">${[1,1.15,1.3].map((s,i)=>`<button data-zoom="${s}" aria-pressed="${s===state.size}">${['標準','大','特大'][i]}</button>`).join('')}</div>
  <p lang="ja" class="typeTest">大阪で日本語を勉強しました。</p>
- <h3>備份與轉移</h3><p>已讀 ${state.read.length} 篇，收藏 ${state.save.length} 篇，寫了 ${Object.keys(state.memos).length} 則註記。網頁與 Android 的資料各自存在裝置上。匯出後，請在另一台裝置選「匯入進度」。</p>
+ <h3>備份與轉移</h3><p>已讀 ${state.read.length} 篇，書籤 ${state.save.length} 筆，寫了 ${Object.keys(state.memos).length} 則註記。網頁與 Android 的資料各自存在裝置上。匯出後，請在另一台裝置選「匯入進度」。</p>
  <div class="actions"><button class="primary" data-go="export">匯出進度</button><button class="outline" data-go="import">匯入進度</button></div>
  <a class="link" href="#about">關於手帖與資料來源 ${icon('arrow',16)}</a></section></div>`;
 }
@@ -384,8 +404,8 @@ $('#import').onchange=async e=>{
    const input=JSON.parse(await f.text());
    if(input.type!=='osaka-notes'||input.version!==1)throw Error();
    const next=validate(input.data);
-   popup.innerHTML=`<h2 id="dialog-title">匯入這份進度？</h2><p>備份內有 ${next.read.length} 篇已讀、${next.save.length} 篇收藏和 ${Object.keys(next.memos).length} 則註記。匯入會覆蓋目前裝置的紀錄。</p><div class="actions"><button class="outline" id="cancel">取消</button><button class="primary" id="confirm">覆蓋並匯入</button></div>`;
-   popup.showModal();$('#cancel').onclick=()=>popup.close();$('#confirm').onclick=()=>{state=next;save();readerScope='';popup.close();loadScope(state.place?.id[0]||'');to('home');note('已匯入進度。')};
+   popup.innerHTML=`<h2 id="dialog-title">匯入這份進度？</h2><p>備份內有 ${next.read.length} 篇已讀、 ${next.save.length} 筆書籤和 ${Object.keys(next.memos).length} 則註記。匯入會覆蓋目前裝置的紀錄。</p><div class="actions"><button class="outline" id="cancel">取消</button><button class="primary" id="confirm">覆蓋並匯入</button></div>`;
+   popup.showModal();$('#cancel').onclick=()=>popup.close();$('#confirm').onclick=()=>{state=next;save();popup.close();loadScope(state.place?.id[0]||'');to('home');note('已匯入進度。')};
  }catch(_){note('檔案格式不符，原有進度未變更。')}
 };
 
@@ -442,14 +462,13 @@ function render(){
  }else if(previous!=='note'||page!=='note')returnTo='';
  activePage=page;
  document.documentElement.style.setProperty('--scale',state.size);
- if(!['note','reread'].includes(page))readerScope='';
  if(page==='note'){
    active=index.get(id);
    if(!visible.includes(active)&&previous!=='list'){
      loadScope(which(active));
    }
    detail(active);
-   if(scope!=='recent'||!visible.includes(active))state.read=[active.id,...state.read.filter(n=>n!==active.id)];
+   markRead(active.id);
  }else{
    $('footer').innerHTML='';
    if(page==='changes')corrections(volumes[id]?id:'');
@@ -476,10 +495,11 @@ document.addEventListener('click',e=>{
     return;
  }
  if(id){
-   if(readerScope.startsWith('saved'))readerScope='';
    if(state.save.includes(id))state.save=state.save.filter(x=>x!==id);
    else state.save.unshift(id);
-   save();t.outerHTML=star(index.get(id));setSide();return;
+   save();t.outerHTML=star(index.get(id));setSide();
+   if(activePage==='reread')setRereadOptions($('#scope').value);
+   return;
  }
  if(s)return say(s);
  if(mode){loadScope('',mode);list.scrollTop=0;setSide();return}
