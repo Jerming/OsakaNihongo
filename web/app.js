@@ -3,13 +3,14 @@
 const $ = q => document.querySelector(q);
 const main = $('#main'), popup = $('#dialog');
 const paths = {
+ top:'M5 4h14M12 21V8m-6 6 6-6 6 6',
+ bottom:'M5 20h14M12 3v13m-6-6 6 6 6-6',
  sidebar:'M5 4H19Q22 4 22 7V17Q22 20 19 20H5Q2 20 2 17V7Q2 4 5 4ZM9 4V20M5 8H6 M5 11H6 M5 14H6',
  prev:'M15.5 4.5 8 12 15.5 19.5',down:'M5 9L12 16 19 9',
  more:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M7.5 12h.3m4 0h.3m4 0h.3',
  filter:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M6.5 9H17.5M8.5 12H15.5M10.5 15H13.5',
  info:'M22 12A10 10 0 1 1 2 12 10 10 0 1 1 22 12M11 11H12V17M11 17H13M12 7V7.5',
  book:'M12 5.5Q7 2 2 4V19Q7 17 12 20Q17 17 22 19V4Q17 2 12 5.5V20',
- shuffle:'M3 6H6C12 6 12 18 18 18H21M18 15L21 18 18 21M3 18H6Q8 18 10 15M14 9Q16 6 18 6H21M18 3L21 6 18 9',
  bookmark:'M6 3H18V21L12 17.1 6 21Z',
  search:'M17 10.5A6.8 6.8 0 1 1 3.4 10.5 6.8 6.8 0 1 1 17 10.5 M15 15.5 21 21.5',
  settings:'M3 7H7 M11 7H21 M3 17H13 M17 17H21 M11 7A2.2 2.2 0 1 1 6.6 7 2.2 2.2 0 1 1 11 7 M17.4 17A2.2 2.2 0 1 1 13 17 2.2 2.2 0 1 1 17.4 17',
@@ -101,7 +102,7 @@ if(window.speechSynthesis)window.speechSynthesis.getVoices();
 const query=$('#query'),list=$('#results'),menu=$('#actions');
 const compact=matchMedia('(max-width: 760px)');
 let active=index.get(state.place?.id)||index.get('m002');
-let scope='all',book=which(active),subject='',unread=false,visible=[],activePage='',returnTo='';
+let scope='all',book=which(active),subject='',visible=[],activePage='',returnTo='';
 let listOrigin='',readerBack=0,prevRoute='';
 const tabsByMode={all:'全部',saved:'bookmark'};
 const numLabel=n=>volume(n)[0]+' '+num(n);
@@ -112,6 +113,42 @@ function to(path){
 function toolbarButton(action,label,ic){
   return `<button data-go="${action}" aria-label="${label}" title="${label}" class="icon">${icon(ic,22)}</button>`;
 }
+// The index scrolls independently of the document, including on narrow screens.
+function jumpControls(scroller, label){
+  const bar=document.createElement('div');
+  bar.className='jumps';
+  bar.setAttribute('role','group');
+  bar.setAttribute('aria-label',label);
+  bar.hidden=true;
+  function button(edge,title){
+    const b=document.createElement('button');
+    b.className='icon';
+    b.title=title;
+    b.setAttribute('aria-label',title);
+    b.innerHTML=icon(edge,20);
+    b.onclick=()=>{scroller.scrollTop=edge==='top'?0:scroller.scrollHeight};
+    bar.append(b);
+    return b;
+  }
+  const top=button('top','回到頂端'),bottom=button('bottom','跳到底部');
+  // WebView rounds the two heights independently, but scrollTop can be fractional.
+  const tolerance=2;
+  function update(){
+    const end=scroller.scrollHeight-scroller.clientHeight;
+    bar.hidden=end<=2*tolerance;
+    top.disabled=scroller.scrollTop<=tolerance;
+    bottom.disabled=scroller.scrollTop>=end-tolerance;
+  }
+  const doc=scroller===document.scrollingElement;
+  (doc?window:scroller).addEventListener('scroll',update,{passive:true});
+  if('ResizeObserver' in window)new ResizeObserver(update).observe(doc?main:scroller);
+  return {bar,update};
+}
+const indexJumps=jumpControls(list,'目錄捲動');
+const pageJumps=jumpControls(document.scrollingElement,'內文捲動');
+$('#filters').before(indexJumps.bar);
+function updateJumps(){indexJumps.update();pageJumps.update()}
+window.addEventListener('resize',updateJumps);
 function scrollToSelected(){
   const link=$('#results [aria-current]');
   if(!link)return;
@@ -120,7 +157,7 @@ function scrollToSelected(){
 }
 function loadScope(filter='',group='all'){
   book=Object.keys(volumes).includes(filter)?filter:'';
-  scope=group;subject='';unread=false;query.value='';
+  scope=group;subject='';query.value='';
 }
 function bookLabels(notes){
   const counts={};
@@ -141,13 +178,18 @@ function setSide(ensure=false){
   select.value=book;
   $('.selector span').textContent=q?'搜尋結果':select.selectedOptions[0].textContent;
   $('.filters').classList.toggle('searching',!!q);
-  $('#filters').classList.toggle('changed',!!subject||unread);
+  const topics=[...new Set(pool.filter(n=>!book||which(n)===book).map(n=>n.topic).filter(Boolean))];
+  if(!topics.includes(subject))subject='';
+  $('#topic').innerHTML='<option value="">全部主題</option>'+topics.map(t=>`<option>${h(t)}</option>`).join('');
+  $('#topic').value=subject;
+  $('#filters').classList.toggle('changed',!!subject);
+  $('#filters').hidden=!topics.length;
   if(q){
     const numbered=byNumber(q);
     pool=numbered?numbered.filter(n=>pool.includes(n)):pool.filter(n=>hay.get(n.id).includes(q)||normalized(state.memos[n.id]||'').includes(q))
       .sort((a,b)=>Number(normalized(b.title).includes(q))-Number(normalized(a.title).includes(q)));
   }else{
-    pool=pool.filter(n=>(!book||which(n)===book)&&(!subject||n.topic===subject)&&(!unread||!state.read.includes(n.id)));
+    pool=pool.filter(n=>(!book||which(n)===book)&&(!subject||n.topic===subject));
   }
   visible=pool;
   const y=list.scrollTop;
@@ -158,6 +200,7 @@ function setSide(ensure=false){
   list.scrollTop=y;
   if(ensure)scrollToSelected();
   if(activePage==='note')paging();
+  requestAnimationFrame(updateJumps);
 }
 function paging(){
   const pool=visible.includes(active)?visible:items;
@@ -199,22 +242,14 @@ menu.addEventListener('click',e=>{
   const r=menu.getBoundingClientRect();
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)menu.close();
 });
-$('#filters').onclick=e=>{
- const topics=[...new Set(items.filter(n=>!book||which(n)===book).map(n=>n.topic).filter(Boolean))];
- showMenu(`<div class="menuGroup"><label>主題<select id="topic"><option value="">全部</option>${topics.map(t=>`<option ${t===subject?'selected':''}>${h(t)}</option>`).join('')}</select></label>
- <label>只看未讀<input type="checkbox" id="unread" ${unread?'checked':''}></label></div>
- <button data-go="clearFilters">清除篩選</button><button data-go="dismiss">完成</button>`,e.currentTarget);
- $('#topic').onchange=e=>{subject=e.target.value;list.scrollTop=0;setSide()};
- $('#unread').onchange=e=>{unread=e.target.checked;list.scrollTop=0;setSide()};
-};
+$('#topic').onchange=e=>{subject=e.target.value;list.scrollTop=0;setSide()};
 function options(anchor){
   const entry=(path,label,key)=>`<a href="#${path}">${icon(key,20)}${label}</a>`;
   const group=scope==='saved'?'saved'+book:book||'all';
   const order=visible.findIndex(n=>n===active);
   const offset=Math.max(0,Math.floor(order/pageSize)*pageSize);
   showMenu(`<div class="menuGroup textsize"><span>字級</span>${[1,1.15,1.3].map((size,i)=>`<button data-zoom="${size}" aria-label="${['標準','大','特大'][i]}" style="font-size:${15+3*i}px" aria-pressed="${state.size===size}">字</button>`).join('')}</div>
-  ${entry('reread/'+group+'/'+(query.value||subject||unread?0:offset),'連續重讀','book')}
-  <button data-go="random">${icon('shuffle',20)}隨手翻閱</button>
+  ${entry('reread/'+group+'/'+(query.value||subject?0:offset),'連續重讀','book')}
   ${activePage==='note'?`<button data-go="memo">${icon('edit',20)}我的註記</button>`:''}
   <hr>${entry('compare','文型對照','stack')}${entry('changes','勘誤紀錄','flip')}
   <hr>${entry('settings','設定與備份','settings')}${entry('about','關於手帖','info')}`,anchor);
@@ -245,6 +280,7 @@ function header(){
   $('header').innerHTML=`<div class="headLeft">${left}
    ${reader?`<span class="trail">${numLabel(active)} ${icon('next',12)} ${h(active.topic)}</span>`:''}</div>
    <div class="headRight">${reader||activePage==='reread'||activePage==='compare'?furiganaButton():''}${reader?star(active):''}${toolbarButton('more','更多選項','more')}</div>`;
+  $('.headRight').prepend(pageJumps.bar);
 }
 function empty(title,detail){return `<div class="empty"><h3>${title}</h3><p>${detail}</p><a href="#all">瀏覽所有筆記</a></div>`}
 function top(title,extra=''){return `<div class="sectionTitle"><h1>${title}</h1>${extra}</div>`}
@@ -514,12 +550,7 @@ document.addEventListener('click',e=>{
  case 'toggle':document.body.classList.toggle('collapsed');scrollToSelected();break;
  case 'close':closeList();break;
  case 'list':openList();break;
- case 'clearFilters':subject='';unread=false;list.scrollTop=0;setSide();break;
  case 'memo':$('.memo').open=true;$('.memo textarea').focus();break;
- case 'random':{
-   const others=items.filter(n=>n!==active&&!n.private);
-   to('note/'+others[Math.floor(Math.random()*others.length)].id);break;
- }
  case 'export':backup();break;
  case 'import':$('#import').click();break;
  }
