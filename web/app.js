@@ -38,6 +38,21 @@ for(const group of window.NOTEBOOK.comparisons)for(const level of ['middle','adv
 }
 const hay=new Map(items.map(n=>[n.id,normalized([n.title,n.zh,n.topic,n.id,volume(n)[1]+num(n),
     which(n)+num(n),...titles.get(n.id),...n.lines,...n.fixes.flat()].join(' '))]));
+// Resolve the printed number, independent of filters or position in the book.
+function byNumber(q){
+  const match=q.match(/^(基礎(?:文法)?|中級(?:文法)?|上級(?:文法)?|商務敬語|敬語|[bmak])?[#第]?(\d{1,3})(\+|plus|-\d{1,2})?[條篇]?$/);
+  if(!match)return null;
+  const [,prefix,digits,suffix='']=match;
+  const key=Object.keys(volumes).find(k=>prefix===k||volumes[k].slice(0,2).includes(prefix));
+  const base=digits.padStart(3,'0');
+  const code=base+(suffix.startsWith('-')?'-'+suffix.slice(1).padStart(2,'0'):suffix?'plus':'');
+  const hits=items.filter(n=>{
+    if(key&&which(n)!==key)return false;
+    const id=n.id.slice(1);
+    return id===code||(!suffix&&(id===base+'plus'||id.startsWith(base+'-')))||(code==='139-01'&&n.id==='a139');
+  });
+  return hits.length?hits.sort((a,b)=>Number(which(b)===book)-Number(which(a)===book)):null;
+}
 const fixes = items.flatMap(n=>n.fixes.map(f=>({n,f})));
 const key='osaka-notes-1';
 const stamp=(date=new Date())=>[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
@@ -107,7 +122,7 @@ function setSide(ensure=false){
   $('#filters').classList.toggle('changed',!!subject||unread);
   let pool=scope==='all'?items:state[scope==='saved'?'save':'read'].map(id=>index.get(id));
   if(q){
-    pool=items.filter(n=>hay.get(n.id).includes(q)||normalized(state.memos[n.id]||'').includes(q))
+    pool=byNumber(q)??items.filter(n=>hay.get(n.id).includes(q)||normalized(state.memos[n.id]||'').includes(q))
       .sort((a,b)=>Number(normalized(b.title).includes(q))-Number(normalized(a.title).includes(q)));
   }else{
     pool=pool.filter(n=>(!book||which(n)===book)&&(!subject||n.topic===subject)&&(!unread||!state.read.includes(n.id)));
@@ -115,7 +130,7 @@ function setSide(ensure=false){
   visible=pool;
   const y=list.scrollTop;
   list.innerHTML=pool.map(n=>`<a class="entry" href="#note/${n.id}" ${(activePage==='note'||activePage==='list')&&n===active?'aria-current="page"':''}>
-    <span><b lang="ja">${h(n.title)}</b>${state.save.includes(n.id)?icon('bookmark',14,true):''}</span>
+    <span><span class="number">${q||!book?volume(n)[1]+' ':''}${num(n)}</span><b lang="ja">${h(n.title)}</b>${state.save.includes(n.id)?icon('bookmark',14,true):''}</span>
     <small>${h(n.zh)}</small></a>`).join('')||
     `<div class="empty">${q?'找不到相符的筆記':scope==='saved'&&!state.save.length?'還沒有收藏。點一下筆記右上角的書籤，就能放進這裡。':'沒有符合的筆記'}<button data-mode="all">顯示全部筆記</button></div>`;
   list.scrollTop=y;
@@ -190,7 +205,7 @@ function header(){
     reader?`<button class="mobile" data-go="list">${icon('prev',20)}目錄</button>${toolbarButton('toggle','顯示或隱藏目錄','sidebar')}`:
     `<a href="#note/${active.id}">${icon('prev',19)}返回筆記</a>`;
   $('header').innerHTML=`<div class="headLeft">${left}
-   ${reader?`<span class="trail">${volume(active)[0]} ${icon('next',12)} ${h(active.topic||num(active))}</span>`:''}</div>
+   ${reader?`<span class="trail">${numLabel(active)} ${icon('next',12)} ${h(active.topic)}</span>`:''}</div>
    <div class="headRight">${reader?star(active):''}${toolbarButton('more','更多選項','more')}</div>`;
 }
 function empty(title,detail){return `<div class="empty"><h3>${title}</h3><p>${detail}</p><a href="#all">瀏覽所有筆記</a></div>`}
@@ -210,7 +225,7 @@ function detail(n){
  const edited=n.fixes.length||refs.length;
  const fixing=returnTo.startsWith('changes');
 
- main.innerHTML=`<article class="lesson"><h1 lang="ja" data-context="${volume(n)[0]}　${h(n.topic||num(n))}">${heading(n)}</h1>
+ main.innerHTML=`<article class="lesson"><div class="context">${numLabel(n)}　${h(n.topic)}</div><h1 lang="ja">${heading(n)}</h1>
  <p class="gloss">${h(n.zh)}</p><div class="body">${body(n)}</div>
  ${edited?`<details class="errata" ${fixing?'open':''}><summary>${n.fixes.length?'勘誤與用法':'核對資料'}</summary>${n.fixes.map(diff).join('')}
  ${refs.map((u,i)=>`<a class="source" target="_blank" rel="noreferrer" href="${h(u)}">${h(new URL(u).hostname)} ${i+1} ↗</a>`).join('')}</details>`:''}
@@ -231,11 +246,16 @@ function comment(s,n){
   });
 }
 function body(n){
+  let exampleIndex=0;
+  const kana=which(n)==='m'||which(n)==='a';
   return n.lines.map(s=>{
     const group=s.match(/^([A-F])．(.{1,20}?)(?:　(.*))?$/);
-    if(group)return `<h2 class="sense">${h(group[2])}</h2>${group[3]?`<p class="reference">${comment(group[3],n)}</p>`:''}`;
+    if(group)return `<h2 class="sense"><span class="number">${group[1]}</span> ${h(group[2])}</h2>${group[3]?`<p class="reference">${comment(group[3],n)}</p>`:''}`;
     const ex=/【[^】]+】/.test(s)&&!/^(\s*意味|接続|注意|例外|用法|補足)/.test(s);
-    if(ex)return `<div class="example"><div lang="ja">${ink(s)}</div>${audio(s)}</div>`;
+    if(ex){
+      const marker=kana?`<span class="kana">${String.fromCodePoint(0x32d0+exampleIndex++)}</span>`:'';
+      return `<div class="example"><div lang="ja">${marker}${ink(s)}</div>${audio(s)}</div>`;
+    }
     return `<p lang="ja" class="${/^(意味|接続|注意|例外|用法|補足|ポイント|比較|参考)/.test(s)?'hint':'prose'}">${comment(s,n)}</p>`
   }).join('');
 }
@@ -251,7 +271,7 @@ function compare(){
       return `<details><summary>${h(s)}</summary>補充 · ${meaning}<p lang="ja">${example} ${audio(example)}</p></details>`;
     }
     const more=ids.slice(1).map(id=>`<a class="related" href="#note/${id}">另見 ${volume(index.get(id))[1]} ${num(index.get(id))}</a>`).join('');
-    return `<div><a lang="ja" href="#note/${ids[0]}">${h(s)}</a>${more}${group.topic==='対比'&&ids[0]==='m009'?'<p lang="ja">兄は静かなのに対して、弟はよくしゃべる。</p>':''}</div>`;
+    return `<div><a lang="ja" href="#note/${ids[0]}"><span class="number">${num(index.get(ids[0]))}</span> ${h(s)}</a>${more}${group.topic==='対比'&&ids[0]==='m009'?'<p lang="ja">兄は静かなのに対して、弟はよくしゃべる。</p>':''}</div>`;
  }).join('');
  main.innerHTML=top('文型對照')+
  `<p class="filter">按原稿主題對照中級和上級文型，點選文型查閱相關筆記。</p>
@@ -408,7 +428,7 @@ function render(){
  if(page==='note'){state.place={id:active.id,y};save()}
  window.scrollTo(0,goBack?readerBack:y*Math.max(0,document.documentElement.scrollHeight-innerHeight));
  if(page==='note'&&returnTo.startsWith('changes'))$('.errata')?.scrollIntoView({block:'center'});
- document.title=(page==='note'?active.title+' · ':'')+'大阪日語手帖';
+ document.title=(page==='note'?numLabel(active)+' '+active.title+' · ':'')+'大阪日語手帖';
 }
 document.addEventListener('click',e=>{
  const t=e.target.closest('button,a');if(!t)return;

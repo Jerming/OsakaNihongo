@@ -53,9 +53,12 @@ i{display:flex;align-items:center;font-style:normal}
 .entry b,.entry small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .entry b{font-size:16px;letter-spacing:-.01em;font-weight:600;line-height:1.5}
 .entry small{color:var(--muted);font-size:13px;margin-top:3px}
+.number,.kana{color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+.entry .number{white-space:nowrap;flex:none;font-size:13px}
+.entry>span{gap:9px}
 .entry svg{margin-left:auto;color:var(--accent)}
 .entry[aria-current]{background:#087af2;color:white}
-.entry[aria-current] small{color:#f4f9ff}
+.entry[aria-current] small,.entry[aria-current] .number{color:#f4f9ff}
 .entry[aria-current] svg{color:#fff}
 .entry[aria-current]:before,.entry[aria-current]+.entry:before{display:none}
 @media(hover:hover){.entry:not([aria-current]):hover{background:var(--fill)}}
@@ -66,6 +69,8 @@ header{top:0;border-bottom:1px solid var(--line);display:flex;align-items:center
 .headLeft,.headRight,.trail{display:flex;align-items:center;gap:7px;min-width:0}
 .trail{font-size:14px;color:var(--muted);gap:10px;margin-left:8px;overflow:hidden;white-space:nowrap}
 .trail svg{opacity:.6}
+.context{display:none}
+.context,.trail,.badge{font-variant-numeric:tabular-nums}
 header a{white-space:nowrap}
 main{max-width:calc(var(--measure) + var(--gutter)*2);padding:clamp(38px,5vh,68px) var(--gutter) 48px;margin:auto;min-height:calc(100vh - 122px);overflow-wrap:anywhere}
 footer{bottom:0}
@@ -82,6 +87,9 @@ footer:not(:empty){border-top:1px solid var(--line)}
 .body>p,.about p,.about li,.prefs p,.personal,.errata p{font-size:calc(16px * var(--scale));line-height:1.85;margin:12px 0}
 .body .hint{font-weight:550}
 .body>h2{font-size:calc(18px * var(--scale));font-weight:650;margin:33px 0 6px;letter-spacing:0}
+.sense .number{font-size:.88em;margin-right:3px}
+.compare .number{font-size:.85em}
+.kana{font-size:.77em;margin-right:.55em}
 .body .reference{font-size:calc(14px * var(--scale));color:var(--muted);margin:5px 0 2px}
 .example{display:flex;align-items:center;justify-content:space-between;gap:22px;margin-right:-8px;padding:12px 0}
 .example+.example{border-top:1px solid var(--line)}
@@ -167,7 +175,7 @@ dialog p{margin:16px 0}
  main{padding-block:27px 32px;min-height:calc(100dvh - 110px)}
  .lesson h1{font-size:calc(30px * var(--scale))}
  .gloss{font-size:calc(17px * var(--scale));margin-top:7px;line-height:1.6}
- .lesson:not(.reader) h1:before{content:attr(data-context);display:block;font-size:13px;color:var(--muted);font-weight:500;margin-bottom:9px;letter-spacing:0}
+ .context{display:block;font-size:14px;color:var(--muted);font-weight:500;margin-bottom:8px}
  .body{margin:23px 0 26px}
  .body>h2{font-size:calc(17px * var(--scale));margin-top:24px;margin-bottom:4px}
  .example{padding:11px 0;gap:9px}
