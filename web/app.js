@@ -21,14 +21,24 @@ const paths = {
 };
 const icon=(key,size=19,fill=false)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true" fill="${fill?'currentColor':'none'}" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`;
 const h = value => String(value??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
-const ink = s => h(s).replace(/【([^】]+)】([、。，！？」]*)/g,(_,v,end)=>
-  v.length<=9?'<span class="term"><mark>'+v+'</mark>'+end+'</span>':'<mark>'+v+'</mark>'+end);
+const tag=/\{([^{}|]+)\|([ぁ-ゖー]+)\}/g;
+const unmark=s=>s.replace(tag,'$1');
+const kanaText=s=>s.replace(tag,'$2');
+const ruby=s=>h(s).replace(tag,'<ruby>$1<rt>$2</rt></ruby>');
+const annotatedTitle=s=>window.NOTEBOOK.headings[s]??s;
+const ink = s => ruby(s).replace(/【([^】]+)】([、。，！？」]*)/g,(_,v,end)=>
+  v.replace(/<rt>.*?<\/rt>|<[^>]*>/g,'').length<=9?'<span class="term"><mark>'+v+'</mark>'+end+'</span>':'<mark>'+v+'</mark>'+end);
 const plain = s => s.replace(/[【】]/g,'');
 const volumes = {
  b:['基礎文法','基礎','一','2012.03.23'],m:['中級文法','中級','二','2012.01.26'],
  a:['上級文法','上級','三','2012.06.13'],k:['商務敬語','敬語','四','2012.08.07']
 };
 const items=window.NOTEBOOK.items, index=new Map(items.map(n=>[n.id,n]));
+// Keep speech, navigation, copying and saved data independent of the ruby markup.
+for(const n of items){
+  n.annotated=n.lines;
+  n.lines=n.lines.map(unmark);
+}
 const which = n=>n.id[0], volume = n=>volumes[which(n)];
 const num = n=>n.id.slice(1).replace('plus','⁺');
 const normalized = s=>s.normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g,x=>String.fromCharCode(x.charCodeAt(0)-96)).replace(/[\s～〜~【】・、。！「」〈〉（）()]/g,'');
@@ -37,7 +47,7 @@ for(const group of window.NOTEBOOK.comparisons)for(const level of ['middle','adv
   group.links[level].forEach((ids,i)=>ids.forEach(id=>titles.get(id).push(group[level][i])));
 }
 const hay=new Map(items.map(n=>[n.id,normalized([n.title,n.zh,n.topic,n.id,volume(n)[1]+num(n),
-    which(n)+num(n),...titles.get(n.id),...n.lines,...n.fixes.flat()].join(' '))]));
+    which(n)+num(n),...titles.get(n.id),...n.lines,...n.fixes.flat(),kanaText(annotatedTitle(n.title)),...n.annotated.map(s=>plain(kanaText(s)))].join(' '))]));
 // Resolve the printed number, independent of filters or position in the book.
 function byNumber(q){
   const match=q.match(/^(基礎(?:文法)?|中級(?:文法)?|上級(?:文法)?|商務敬語|敬語|[bmak])?[#第]?(\d{1,3})(\+|plus|-\d{1,2})?[條篇]?$/);
@@ -56,7 +66,7 @@ function byNumber(q){
 const fixes = items.flatMap(n=>n.fixes.map(f=>({n,f})));
 const key='osaka-notes-1';
 const stamp=(date=new Date())=>[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-const initial=()=>({save:[],read:[],memos:{},size:1,place:null,firstDay:stamp()});
+const initial=()=>({save:[],read:[],memos:{},ruby:true,size:1,place:null,firstDay:stamp()});
 let state=initial(),timer;
 function note(text){clearTimeout(timer);$('#toast').textContent=text;$('#toast').className='active';timer=setTimeout(()=>$('#toast').className='',2450)}
 function save(){try{localStorage.setItem(key,JSON.stringify(state))}catch(_){note('無法儲存，請先匯出進度。')}}
@@ -69,7 +79,7 @@ function validate(s){
   if(!obj(s.memos)||!date(s.firstDay))throw Error();
   if(s.place!==null&&(!obj(s.place)||!ok(s.place.id)||!Number.isFinite(s.place.y)||s.place.y<0||s.place.y>1))throw Error();
   for(const [id,v] of Object.entries(s.memos))if(!ok(id)||typeof v!=='string'||v.length>2000)throw Error();
-  return {save:s.save,read:s.read,memos:s.memos,size:s.size,place:s.place,firstDay:s.firstDay};
+  return {save:s.save,read:s.read,memos:s.memos,ruby:s.ruby!==false,size:s.size,place:s.place,firstDay:s.firstDay};
 }
 try{const raw=localStorage.getItem(key);if(raw)state=validate(JSON.parse(raw))}catch(_){note('未能讀取原進度，請從備份匯入。')}
 function star(n) {
@@ -198,6 +208,23 @@ function options(anchor){
   <hr>${entry('compare','文型對照','stack')}${entry('changes','勘誤紀錄','flip')}
   <hr>${entry('settings','設定與備份','settings')}${entry('about','關於手帖','info')}`,anchor);
 }
+function furiganaButton(){
+  const label=state.ruby?'隱藏振假名':'顯示振假名';
+  return `<button class="icon furigana" lang="zh-Hant" data-go="ruby" aria-pressed="${state.ruby}" aria-label="${label}" title="${label}"><span aria-hidden="true" lang="ja">漢</span></button>`;
+}
+function toggleReading(btn){
+  // Keep the same example in view when the extra line spacing changes.
+  const edge=$('header').getBoundingClientRect().bottom;
+  const anchor=[...main.querySelectorAll('h1,.body>*,.compare')].find(el=>el.getBoundingClientRect().bottom>edge);
+  const before=anchor?.getBoundingClientRect().top;
+  state.ruby=!state.ruby;
+  document.body.classList.toggle('hide-ruby',!state.ruby);
+  btn.outerHTML=furiganaButton();
+  const replacement=$('[data-go=ruby]');
+  replacement.focus({preventScroll:true});
+  if(anchor&&scrollY>0)window.scrollBy(0,anchor.getBoundingClientRect().top-before);
+  remember();save();
+}
 function header(){
   const reader=activePage==='note', back=returnTo.split('/')[0];
   const from={changes:'勘誤紀錄',compare:'文型對照',reread:'重讀'}[back];
@@ -206,7 +233,7 @@ function header(){
     `<a href="#note/${active.id}">${icon('prev',19)}返回筆記</a>`;
   $('header').innerHTML=`<div class="headLeft">${left}
    ${reader?`<span class="trail">${numLabel(active)} ${icon('next',12)} ${h(active.topic)}</span>`:''}</div>
-   <div class="headRight">${reader?star(active):''}${toolbarButton('more','更多選項','more')}</div>`;
+   <div class="headRight">${reader||activePage==='reread'||activePage==='compare'?furiganaButton():''}${reader?star(active):''}${toolbarButton('more','更多選項','more')}</div>`;
 }
 function empty(title,detail){return `<div class="empty"><h3>${title}</h3><p>${detail}</p><a href="#all">瀏覽所有筆記</a></div>`}
 function top(title,extra=''){return `<div class="sectionTitle"><h1>${title}</h1>${extra}</div>`}
@@ -216,9 +243,10 @@ function corrections(v){
  main.innerHTML=top('勘誤紀錄')+tabs('changes',v)+log.map(({n,f})=>`<a class="correction" href="#note/${n.id}">${badge(n)} · ${h(n.title)}<div>${diff(f)}</div></a>`).join('');
 }
 function heading(n){
- const [first,...rest]=n.title.split('／');
- if(!rest.length||n.title.length<=11)return h(n.title);
- return h(first)+'<span class="variants">'+rest.map(s=>'<span>'+h(s)+'</span>').join(' ／ ')+'</span>';
+ const title=annotatedTitle(n.title);
+ const [first,...rest]=title.split('／');
+ if(!rest.length||n.title.length<=11)return ruby(title);
+ return ruby(first)+'<span class="variants">'+rest.map(s=>'<span>'+ruby(s)+'</span>').join(' ／ ')+'</span>';
 }
 function detail(n){
  const refs=(n.sources||[]).filter(u=>/^https:\/\//.test(u));
@@ -248,34 +276,35 @@ function comment(s,n){
 function body(n){
   let exampleIndex=0;
   const kana=which(n)==='m'||which(n)==='a';
-  return n.lines.map(s=>{
+  return n.lines.map((s,i)=>{
+    const annotated=n.annotated[i];
     const group=s.match(/^([A-F])．(.{1,20}?)(?:　(.*))?$/);
-    if(group)return `<h2 class="sense"><span class="number">${group[1]}</span> ${h(group[2])}</h2>${group[3]?`<p class="reference">${comment(group[3],n)}</p>`:''}`;
+    if(group)return `<h2 class="sense"><span class="number">${group[1]}</span> ${h(group[2])}</h2>${group[3]?`<p class="reference">${comment(annotated.slice(annotated.indexOf('　')+1),n)}</p>`:''}`;
     const ex=/【[^】]+】/.test(s)&&!/^(\s*意味|接続|注意|例外|用法|補足)/.test(s);
     if(ex){
       const marker=kana?`<span class="kana">${String.fromCodePoint(0x32d0+exampleIndex++)}</span>`:'';
-      return `<div class="example"><div lang="ja">${marker}${ink(s)}</div>${audio(s)}</div>`;
+      return `<div class="example"><div lang="ja">${marker}${ink(annotated)}</div>${audio(s)}</div>`;
     }
-    return `<p lang="ja" class="${/^(意味|接続|注意|例外|用法|補足|ポイント|比較|参考)/.test(s)?'hint':'prose'}">${comment(s,n)}</p>`
+    return `<p lang="ja" class="${/^(意味|接続|注意|例外|用法|補足|ポイント|比較|参考)/.test(s)?'hint':'prose'}">${comment(annotated,n)}</p>`
   }).join('');
 }
 function compare(){
  const extra={
-   '～ようか～まいか':['猶豫要不要做某事。','留学しようかするまいか、まだ迷っている。'],
-   '～というか～というか':['換個說法，一時難以形容。','驚いたというか、あきれたというか、言葉が出なかった。']
+   '～ようか～まいか':['猶豫要不要做某事。','{留学|りゅうがく}しようかするまいか、まだ{迷|まよ}っている。'],
+   '～というか～というか':['換個說法，一時難以形容。','{驚|おどろ}いたというか、あきれたというか、{言葉|ことば}が{出|で}なかった。']
  };
  const related=(group,level)=>group[level].map((s,i)=>{
     const ids=group.links[level][i];
     if(!ids.length){
       const [meaning,example]=extra[s];
-      return `<details><summary>${h(s)}</summary>補充 · ${meaning}<p lang="ja">${example} ${audio(example)}</p></details>`;
+      return `<details><summary>${h(s)}</summary>補充 · ${meaning}<p lang="ja">${ruby(example)} ${audio(unmark(example))}</p></details>`;
     }
     const more=ids.slice(1).map(id=>`<a class="related" href="#note/${id}">另見 ${volume(index.get(id))[1]} ${num(index.get(id))}</a>`).join('');
-    return `<div><a lang="ja" href="#note/${ids[0]}"><span class="number">${num(index.get(ids[0]))}</span> ${h(s)}</a>${more}${group.topic==='対比'&&ids[0]==='m009'?'<p lang="ja">兄は静かなのに対して、弟はよくしゃべる。</p>':''}</div>`;
+    return `<div><a lang="ja" href="#note/${ids[0]}"><span class="number">${num(index.get(ids[0]))}</span> ${ruby(annotatedTitle(s))}</a>${more}${group.topic==='対比'&&ids[0]==='m009'?'<p lang="ja"><ruby>兄<rt>あに</rt></ruby>は<ruby>静<rt>しず</rt></ruby>かなのに<ruby>対<rt>たい</rt></ruby>して、<ruby>弟<rt>おとうと</rt></ruby>はよくしゃべる。</p>':''}</div>`;
  }).join('');
  main.innerHTML=top('文型對照')+
  `<p class="filter">按原稿主題對照中級和上級文型，點選文型查閱相關筆記。</p>
- <div class="paper">${window.NOTEBOOK.comparisons.map(group=>`<div class="compare"><h3 lang="ja">${h(group.topic)}</h3><div><b>中級</b>${related(group,'middle')}</div><div><b>上級</b>${related(group,'advanced')}</div></div>`).join('')}</div>`;
+ <div class="paper">${window.NOTEBOOK.comparisons.map(group=>`<div class="compare"><h3 lang="ja">${ruby(annotatedTitle(group.topic))}</h3><div><b>中級</b>${related(group,'middle')}</div><div><b>上級</b>${related(group,'advanced')}</div></div>`).join('')}</div>`;
 }
 function about(){
  main.innerHTML=`<div class="narrow">${top('關於這本手帖')}
@@ -284,7 +313,14 @@ function about(){
  <p>古哲明在大阪留學時整理的四份筆記，從「像九官鳥一樣跟著複誦」的聽力心得，到動詞變化、文型和當時記下的日常對話。四份原稿的頁首都留著「大阪西長堀」。</p>
  <p>這一版從原來的 HTML 整理出 ${items.length} 篇筆記。文型保留原編號，插入的補記以 ⁺ 標示。動詞、敬語和詞彙表拆成短篇，另加繁中釋義和示範例句。卷別沿用原筆記的程度分類，未對應現行檢定級別。</p>
  <h3>校對方式</h3><p>四份原稿都保留在專案裡。日文誤植、接續與用字修訂可在<a href="#changes">勘誤紀錄</a>對照。標點、段落、例句編號、日期的星期與重複內容另作整理。這是 AI 協助校對的私人讀書筆記，仍可能有疏漏。</p>
- <h3>原筆記列出的參考書</h3><ul lang="ja"><li>中国語表現の仕組み（蕭橘 編著）</li><li>完全マスター2級 日本語能力試験文法問題対策</li><li>改訂版 どんなときどう使う 日本語表現文型500</li><li>新完全マスター文法 日本語能力試験 N1</li><li>ハイスコア文法1級 日本語能力試験で差をつける出題基準外の表現</li></ul>
+ <h3>原筆記列出的參考書</h3>
+ <p>下列印次和日期出自大阪筆記的頁首。原稿未逐句記載出處。</p>
+ <ul><li>中級　<a lang="ja" href="https://www.3anet.co.jp/np/books/6402/" target="_blank" rel="noreferrer">完全マスター2級 日本語能力試験文法問題対策</a>（舊制 2 級，2011 年 2 月 10 日第 24 刷）<br>ISBN 9784883190881</li>
+ <li>上級　<a lang="ja" href="https://www.3anet.co.jp/np/books/3600/" target="_blank" rel="noreferrer">新完全マスター文法 日本語能力試験 N1</a>（2011 年 8 月 25 日第 2 刷）<br>ISBN 9784883195640</li>
+ <li>中級、上級　<span lang="ja">改訂版 どんなときどう使う 日本語表現文型500</span>（2011 年 2 月 8 日改訂版第 2 刷）</li>
+ <li>中級、上級　<span lang="ja">ハイスコア文法1級 日本語能力試験で差をつける出題基準外の表現</span></li>
+ <li>基礎　<span lang="ja">中国語表現の仕組み</span>（蕭橘，2010 年初版）</li></ul>
+ <h3>振假名</h3><p>點右上角「漢」可切換讀音。讀音由 Sudachi 與 AI 輔助整理，離線可用。多音字可能有其他讀法，部分人名未標音。</p>
  <h3>進度和隱私</h3><p>收藏、註記和閱讀紀錄只留在本機。網頁與 Android 各自保存，換裝置或清除資料前，請先在<a href="#settings">手帖設定</a>匯出。朗讀需要裝置有可離線使用的日語語音。</p></article></div>`;
 }
 // A continuous reader. Keep its order stable even as individual notes are reopened.
@@ -372,6 +408,7 @@ function rememberReader(){
 }
 
 function render(){
+ document.body.classList.toggle('hide-ruby',!state.ruby);
  observer?.disconnect();observer=null;
  if(menu.open)menu.close();
  const parts=location.hash.slice(1).split('/');
@@ -453,6 +490,7 @@ document.addEventListener('click',e=>{
  }
  switch(go){
  case 'more':options(t);break;
+ case 'ruby':toggleReading(t);break;
  case 'toggle':document.body.classList.toggle('collapsed');scrollToSelected();break;
  case 'close':closeList();break;
  case 'list':openList();break;

@@ -26,6 +26,18 @@ i{display:flex;align-items:center;font-style:normal}
 ::selection{background:#0785ff3d}
 .icon{display:inline-grid;place-items:center;height:40px;width:40px;flex:none;border-radius:50%}
 .icon.on{color:var(--accent)}
+.furigana span{font-size:17px;font-weight:550;line-height:1.05}
+.furigana span:before{content:"かん";display:block;font-size:9px;font-weight:600;margin-bottom:1px}
+.furigana[aria-pressed=true]{background:var(--fill);border-radius:11px}
+ruby{ruby-position:over;ruby-align:space-around}
+rt{font-size:.53em;font-weight:450;color:var(--muted);letter-spacing:0;-webkit-user-select:none;user-select:none}
+mark rt{color:var(--blue)}
+.hide-ruby rt{display:none}
+.hide-ruby ruby{display:inline}
+body:not(.hide-ruby) .example>div:has(rt){line-height:2.05}
+body:not(.hide-ruby) .term:has(rt){line-height:1.95}
+body:not(.hide-ruby) h1:has(rt){line-height:1.75}
+body:not(.hide-ruby) .compare a:has(rt){line-height:2.05}
 @media(hover:hover){.icon:hover,.pages a:hover,#actions a:hover,#actions button:hover{background:var(--fill)}}
 .mobile{display:none}
 #library{position:fixed;inset:0 auto 0 0;width:var(--width);background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;z-index:3}
@@ -93,9 +105,9 @@ footer:not(:empty){border-top:1px solid var(--line)}
 .body .reference{font-size:calc(14px * var(--scale));color:var(--muted);margin:5px 0 2px}
 .example{display:flex;align-items:center;justify-content:space-between;gap:22px;margin-right:-8px;padding:12px 0}
 .example+.example{border-top:1px solid var(--line)}
-.example>div{font-size:calc(20px * var(--scale));line-height:1.85;min-width:0;letter-spacing:.01em;text-wrap:pretty}
+.example>div{flex:1;font-size:calc(20px * var(--scale));line-height:1.85;min-width:0;letter-spacing:.01em;text-wrap:wrap}
 mark{color:var(--blue);background:none;font-weight:600}
-.term{display:inline-block;max-width:100%;line-height:1.45}
+.term{display:inline-block;max-width:100%;line-height:1.45;vertical-align:baseline}
 .speak{color:var(--muted)}
 .speak:hover,.speak:active{color:var(--blue)}
 details{border-top:1px solid var(--line);font-size:15px}

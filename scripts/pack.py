@@ -12,6 +12,20 @@ def load(key):
     return json.loads((ROOT / "content" / (key + ".json")).read_text(encoding="utf-8"))
 
 
+RUBY = re.compile(r"\{([一-鿿々〇〆0-9０-９]+)\|([ぁ-ゖー]+)\}")
+
+
+def annotations(lines, originals):
+    """Match on the complete source text so an edit never shifts a reading to another line."""
+    by_text = {}
+    for marked in lines:
+        base = RUBY.sub(r"\1", marked)
+        assert base != marked and base in originals, marked
+        assert not re.search(r"[{}|]", base), marked
+        assert by_text.setdefault(base, marked) == marked, base
+    return by_text
+
+
 def bundle():
     items = []
     ids = set()
@@ -46,10 +60,19 @@ def bundle():
             assert len(group[level]) == len(link[level])
             assert all(set(entry) <= ids for entry in link[level])
         group["links"] = link
+    readings = load("furigana")
+    labels = {n["title"] for n in items}
+    for group in comparisons:
+        labels.update([group["topic"], *group["middle"], *group["advanced"]])
+    headings = annotations(readings.pop("headings"), labels)
+    assert not set(readings) - ids
+    for n in items:
+        versions = annotations(readings.get(n["id"], []), n["lines"])
+        n["lines"] = [versions.get(line, line) for line in n["lines"]]
     print(len(items), "notes,", len(comparisons), "comparisons,",
           sum(len(n["fixes"]) for n in items), "edits,",
           sum("【" in t for n in items for t in n["lines"]), "highlighted lines")
-    return "window.NOTEBOOK=" + json.dumps(dict(items=items, comparisons=comparisons),
+    return "window.NOTEBOOK=" + json.dumps(dict(items=items, comparisons=comparisons, headings=headings),
                                              ensure_ascii=False, separators=(",", ":")).replace("</", r"<\/") + ";\n"
 
 
